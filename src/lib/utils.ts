@@ -26,6 +26,7 @@ export function formatDate(dateString: string | null | undefined): string {
     return new Intl.DateTimeFormat('en-PK', {
       dateStyle: 'medium',
       timeStyle: 'short',
+      timeZone: 'Asia/Karachi',
     }).format(d);
   } catch {
     return dateString;

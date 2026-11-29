@@ -78,6 +78,7 @@ export async function runDriveSync(
     rootFolderId?: string;
     encryptedRefreshToken?: string;
     isMockFallbackAllowed?: boolean;
+    triggeredBy?: string;
   } = {}
 ): Promise<SyncResult> {
   const {
@@ -85,6 +86,7 @@ export async function runDriveSync(
     rootFolderId = process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID,
     encryptedRefreshToken,
     isMockFallbackAllowed = true,
+    triggeredBy = 'system',
   } = options;
 
   if (isSyncInProgress) {
@@ -101,6 +103,7 @@ export async function runDriveSync(
   }
 
   isSyncInProgress = true;
+  const startedAt = new Date().toISOString();
   const warnings: string[] = [];
   const errors: string[] = [];
 
@@ -208,8 +211,6 @@ export async function runDriveSync(
           }
         }
 
-        let totalDiscoveredGroups = 0;
-        let totalDiscoveredSubjects = 0;
         let totalDiscoveredPracticals = 0;
         let totalDiscoveredFiles = 0;
 
@@ -226,7 +227,6 @@ export async function runDriveSync(
 
           const groupIdMap = new Map<string, string>();
           (insertedGroups || []).forEach((g) => groupIdMap.set(g.drive_folder_id, g.id));
-          totalDiscoveredGroups = (insertedGroups || []).length;
 
           // 2. Process Subjects
           const subjectsToInsert: Array<{
@@ -268,7 +268,6 @@ export async function runDriveSync(
 
             const subjIdMap = new Map<string, string>();
             (insertedSubjects || []).forEach((s) => subjIdMap.set(s.drive_folder_id, s.id));
-            totalDiscoveredSubjects = (insertedSubjects || []).length;
 
             // 3. Process Practical Folders
             const practicalsToInsert: Array<{
@@ -389,40 +388,48 @@ export async function runDriveSync(
         }
 
         // If Supabase is connected, update connection metadata and record sync job
+        const completedAt = new Date().toISOString();
         if (supabase) {
           await supabase
             .from('drive_connections')
             .update({
               sync_status: 'successful',
-              last_successful_sync: new Date().toISOString(),
-              last_attempted_sync: new Date().toISOString(),
+              last_successful_sync: completedAt,
+              last_attempted_sync: completedAt,
               last_error_message: null,
             })
             .eq('root_folder_id', rootFolderId);
 
-          await supabase.from('sync_jobs').insert({
+          const { error: syncJobErr } = await supabase.from('sync_jobs').insert({
             job_type: jobType,
-            status: 'completed',
-            folders_discovered: totalDiscoveredGroups + totalDiscoveredSubjects + totalDiscoveredPracticals,
+            status: warnings.length > 0 ? 'completed_with_warnings' : 'completed',
+            started_at: startedAt,
+            completed_at: completedAt,
+            folders_discovered: totalDiscoveredPracticals,
             files_discovered: totalDiscoveredFiles,
             errors,
             warnings,
-            completed_at: new Date().toISOString(),
+            triggered_by: triggeredBy,
           });
+
+          if (syncJobErr) {
+            warnings.push(`Sync diagnostics log error: ${syncJobErr.message}`);
+          }
         }
 
         return {
           success: true,
           jobType,
           status: 'successful',
-          foldersDiscovered: totalDiscoveredGroups + totalDiscoveredSubjects + totalDiscoveredPracticals,
+          foldersDiscovered: totalDiscoveredPracticals,
           filesDiscovered: totalDiscoveredFiles,
           warnings,
           errors,
-          completedAt: new Date().toISOString(),
+          completedAt,
         };
       } catch (err: unknown) {
         const errorMsg = err instanceof Error ? err.message : String(err);
+        const failedAt = new Date().toISOString();
         errors.push(`Google Drive API error: ${errorMsg}`);
 
         if (supabase) {
@@ -430,10 +437,22 @@ export async function runDriveSync(
             .from('drive_connections')
             .update({
               sync_status: 'failed',
-              last_attempted_sync: new Date().toISOString(),
+              last_attempted_sync: failedAt,
               last_error_message: errorMsg,
             })
             .eq('root_folder_id', rootFolderId || '');
+
+          await supabase.from('sync_jobs').insert({
+            job_type: jobType,
+            status: 'failed',
+            started_at: startedAt,
+            completed_at: failedAt,
+            folders_discovered: 0,
+            files_discovered: 0,
+            errors,
+            warnings,
+            triggered_by: triggeredBy,
+          });
         }
 
         return {
@@ -444,7 +463,7 @@ export async function runDriveSync(
           filesDiscovered: 0,
           warnings,
           errors,
-          completedAt: new Date().toISOString(),
+          completedAt: failedAt,
         };
       }
     }

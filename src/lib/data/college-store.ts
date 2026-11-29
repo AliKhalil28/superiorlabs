@@ -1132,39 +1132,50 @@ export async function updateDriveConnection(
 }
 
 /**
- * Returns sync jobs
+ * Returns sync jobs and total logged execution count
  */
-export async function getSyncJobs(): Promise<SyncJob[]> {
+export async function getSyncJobsSummary(): Promise<{ jobs: SyncJob[]; totalCount: number }> {
   const supabase = createAdminClient();
   if (supabase) {
     try {
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from('sync_jobs')
-        .select('*')
+        .select('*', { count: 'exact' })
         .order('started_at', { ascending: false })
-        .limit(25);
+        .limit(100);
 
       if (data && !error && data.length > 0) {
-        return data.map((j: any) => ({
-          id: j.id,
-          job_type: j.job_type,
-          status: j.status,
-          started_at: j.started_at,
-          completed_at: j.completed_at,
-          folders_discovered: Number(j.folders_discovered),
-          files_discovered: Number(j.files_discovered),
-          errors: Array.isArray(j.errors) ? j.errors : [],
-          warnings: Array.isArray(j.warnings) ? j.warnings : [],
-          triggered_by: j.triggered_by,
-          created_at: j.created_at || j.started_at,
-        }));
+        return {
+          jobs: data.map((j: any) => ({
+            id: j.id,
+            job_type: j.job_type,
+            status: j.status,
+            started_at: j.started_at,
+            completed_at: j.completed_at,
+            folders_discovered: Number(j.folders_discovered),
+            files_discovered: Number(j.files_discovered),
+            errors: Array.isArray(j.errors) ? j.errors : [],
+            warnings: Array.isArray(j.warnings) ? j.warnings : [],
+            triggered_by: j.triggered_by,
+            created_at: j.created_at || j.started_at,
+          })),
+          totalCount: count ?? data.length,
+        };
       }
     } catch {
       // Fallback
     }
   }
 
-  return syncJobs;
+  return { jobs: syncJobs, totalCount: syncJobs.length };
+}
+
+/**
+ * Returns sync jobs
+ */
+export async function getSyncJobs(): Promise<SyncJob[]> {
+  const { jobs } = await getSyncJobsSummary();
+  return jobs;
 }
 
 /**

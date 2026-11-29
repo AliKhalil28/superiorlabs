@@ -5,8 +5,8 @@ export const dynamic = 'force-dynamic';
 import { getSession } from '@/lib/auth/session';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { getDriveConnection, getSyncJobs } from '@/lib/data/college-store';
-import { Activity, Radio, CheckCircle2 } from 'lucide-react';
+import { getDriveConnection, getSyncJobsSummary } from '@/lib/data/college-store';
+import { Activity, Radio, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 
 export default async function SyncDiagnosticsPage() {
@@ -19,9 +19,9 @@ export default async function SyncDiagnosticsPage() {
     redirect('/dashboard?error=unauthorized');
   }
 
-  const [connection, jobs] = await Promise.all([
+  const [connection, { jobs, totalCount }] = await Promise.all([
     getDriveConnection(),
-    getSyncJobs(),
+    getSyncJobsSummary(),
   ]);
 
   return (
@@ -80,7 +80,9 @@ export default async function SyncDiagnosticsPage() {
               <h2 className="text-sm font-bold text-slate-900">Recent Synchronization Jobs</h2>
             </div>
             <span className="text-xs text-slate-500 font-mono">
-              {jobs.length} Executions Logged
+              {jobs.length < totalCount
+                ? `Showing latest ${jobs.length} of ${totalCount} Executions`
+                : `${totalCount} Executions Logged`}
             </span>
           </div>
 
@@ -91,7 +93,7 @@ export default async function SyncDiagnosticsPage() {
                   <th className="py-2.5 px-4 w-32">Job Type</th>
                   <th className="py-2.5 px-4">Started At</th>
                   <th className="py-2.5 px-4">Completed At</th>
-                  <th className="py-2.5 px-4 text-center">Folders</th>
+                  <th className="py-2.5 px-4 text-center">Practical Folders</th>
                   <th className="py-2.5 px-4 text-center">Files</th>
                   <th className="py-2.5 px-4">Triggered By</th>
                   <th className="py-2.5 px-4 text-right">Status</th>
@@ -119,10 +121,22 @@ export default async function SyncDiagnosticsPage() {
                       {job.triggered_by}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <span className="inline-flex items-center gap-1 text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded text-[11px]">
-                        <CheckCircle2 className="w-3 h-3" />
-                        {job.status}
-                      </span>
+                      {job.status === 'failed' ? (
+                        <span className="inline-flex items-center gap-1 text-rose-700 font-medium bg-rose-50 px-2 py-0.5 rounded text-[11px]">
+                          <XCircle className="w-3 h-3" />
+                          {job.status}
+                        </span>
+                      ) : job.status === 'completed_with_warnings' ? (
+                        <span className="inline-flex items-center gap-1 text-amber-700 font-medium bg-amber-50 px-2 py-0.5 rounded text-[11px]">
+                          <AlertTriangle className="w-3 h-3" />
+                          {job.status}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded text-[11px]">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {job.status}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

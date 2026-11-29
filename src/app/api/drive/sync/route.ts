@@ -29,6 +29,7 @@ export async function POST() {
       jobType: 'manual',
       rootFolderId: connection.root_folder_id,
       encryptedRefreshToken: connection.encrypted_refresh_token || undefined,
+      triggeredBy: session.email,
     });
 
     if (result.success) {

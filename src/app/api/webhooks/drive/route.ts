@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
       jobType: 'incremental',
       rootFolderId: connection.root_folder_id,
       encryptedRefreshToken: connection.encrypted_refresh_token || undefined,
+      triggeredBy: 'webhook_changes_api',
     });
 
     return NextResponse.json({ status: 'change_processed' }, { status: 200 });
