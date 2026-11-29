@@ -1,12 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
-import { getAuthorizationUrl } from '@/lib/drive/oauth';
+import {
+  getAuthorizationUrl,
+  resolveGoogleRedirectUri,
+  resolveRequestOrigin,
+} from '@/lib/drive/oauth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const appBaseUrl = resolveRequestOrigin(req.headers, req.nextUrl.origin);
   const session = await getSession();
 
   if (!session) {
-    return NextResponse.redirect(new URL('/login', process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'));
+    return NextResponse.redirect(new URL('/login', appBaseUrl));
   }
 
   if (session.role !== 'administrator') {
@@ -17,12 +22,13 @@ export async function GET() {
   }
 
   try {
-    const authUrl = getAuthorizationUrl();
+    const redirectUri = resolveGoogleRedirectUri(appBaseUrl);
+    const authUrl = getAuthorizationUrl('admin_connect', redirectUri);
     return NextResponse.redirect(authUrl);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Google OAuth configuration missing';
     return NextResponse.redirect(
-      new URL(`/settings/drive?error=${encodeURIComponent(message)}`, process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000')
+      new URL(`/settings/drive?error=${encodeURIComponent(message)}`, appBaseUrl)
     );
   }
 }

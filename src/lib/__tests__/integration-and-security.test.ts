@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { encryptToken, decryptToken } from '@/lib/security/encryption';
 import { searchGlobalMetadata, getDashboardMetrics, getPracticalById } from '@/lib/data/college-store';
 import { runDriveSync } from '@/lib/drive/sync-service';
+import { resolveRequestOrigin, resolveGoogleRedirectUri } from '@/lib/drive/oauth';
 
 describe('Security & Encryption', () => {
   it('correctly encrypts and decrypts OAuth refresh tokens using AES-256-GCM', () => {
@@ -79,5 +80,44 @@ describe('College Data Store & Metrics', () => {
     const syncRes = await runDriveSync({ jobType: 'manual', isMockFallbackAllowed: true });
     expect(syncRes.success).toBe(true);
     expect(syncRes.status).toBe('successful');
+  });
+});
+
+describe('OAuth Dynamic Domain Resolution', () => {
+  it('resolves live HTTPS origin from forwarded Vercel proxy headers', () => {
+    const headers = new Headers({
+      'x-forwarded-host': 'superiorlabs.vercel.app',
+      'x-forwarded-proto': 'https',
+    });
+
+    const origin = resolveRequestOrigin(headers, 'http://localhost:3000');
+    expect(origin).toBe('https://superiorlabs.vercel.app');
+    expect(resolveGoogleRedirectUri(origin)).toBe(
+      'https://superiorlabs.vercel.app/api/auth/callback/google'
+    );
+  });
+
+  it('overrides stale localhost env URI when running on a deployed live domain', () => {
+    const prevRedirect = process.env.GOOGLE_REDIRECT_URI;
+    process.env.GOOGLE_REDIRECT_URI = 'http://localhost:3000/api/auth/callback/google';
+
+    try {
+      expect(resolveGoogleRedirectUri('https://portal.superiorcollegemc.com')).toBe(
+        'https://portal.superiorcollegemc.com/api/auth/callback/google'
+      );
+    } finally {
+      if (prevRedirect === undefined) {
+        delete process.env.GOOGLE_REDIRECT_URI;
+      } else {
+        process.env.GOOGLE_REDIRECT_URI = prevRedirect;
+      }
+    }
+  });
+
+  it('falls back to localhost URI in local development', () => {
+    const headers = new Headers({ host: 'localhost:3000' });
+    const origin = resolveRequestOrigin(headers, 'http://localhost:3000');
+    expect(origin).toBe('http://localhost:3000');
+    expect(resolveGoogleRedirectUri(origin)).toContain('http://localhost:3000/api/auth/callback/google');
   });
 });
