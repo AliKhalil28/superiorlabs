@@ -12,6 +12,7 @@ import {
   getAllSubjectSummaries,
   getDriveConnection,
 } from '@/lib/data/college-store';
+import { EXPECTED_PRACTICALS_PER_SUBJECT } from '@/lib/progress/progress-engine';
 import {
   GraduationCap,
   BookOpen,
@@ -155,7 +156,7 @@ export default async function DashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              Institutional Progress Model (10 Expected Practicals Per Subject)
+              Institutional Progress Model ({EXPECTED_PRACTICALS_PER_SUBJECT} Expected Practicals Per Subject)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Folder existence and student submission presence are tracked as strictly separate metrics.
@@ -216,7 +217,7 @@ export default async function DashboardPage() {
                 <th className="py-2.5 px-4">Subject Name</th>
                 <th className="py-2.5 px-4">Academic Group</th>
                 <th className="py-2.5 px-4">Teacher Name</th>
-                <th className="py-2.5 px-4 text-center">Detected / 10</th>
+                <th className="py-2.5 px-4 text-center">Detected / {EXPECTED_PRACTICALS_PER_SUBJECT}</th>
                 <th className="py-2.5 px-4 text-center">With Files</th>
                 <th className="py-2.5 px-4 text-center">Empty</th>
                 <th className="py-2.5 px-4 text-center">Missing</th>
@@ -250,7 +251,7 @@ export default async function DashboardPage() {
                     )}
                   </td>
                   <td className="py-3 px-4 text-center font-mono">
-                    {subj.practical_folders_detected} / 10
+                    {subj.practical_folders_detected} / {subj.expected_practicals}
                   </td>
                   <td className="py-3 px-4 text-center font-mono text-emerald-700 font-semibold">
                     {subj.populated_practical_folders}

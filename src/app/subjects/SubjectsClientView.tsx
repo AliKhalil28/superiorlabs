@@ -212,7 +212,7 @@ export const SubjectsClientView: React.FC<SubjectsClientViewProps> = ({
                   </div>
 
                   <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold shrink-0">
-                    Expected: 10
+                    Expected: {subj.expected_practicals}
                   </span>
                 </div>
 
@@ -245,7 +245,7 @@ export const SubjectsClientView: React.FC<SubjectsClientViewProps> = ({
                 <div className="grid grid-cols-4 gap-2 text-center py-2 px-3 bg-slate-50 rounded-lg mb-3 text-xs">
                   <div>
                     <span className="text-[10px] text-slate-500 block uppercase">Detected</span>
-                    <span className="font-bold text-slate-900">{subj.practical_folders_detected} / 10</span>
+                    <span className="font-bold text-slate-900">{subj.practical_folders_detected} / {subj.expected_practicals}</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-emerald-600 block uppercase font-medium">Populated</span>
@@ -293,7 +293,7 @@ export const SubjectsClientView: React.FC<SubjectsClientViewProps> = ({
                   href={`/subjects/${subj.subject_id}`}
                   className="px-3.5 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors"
                 >
-                  <span>View 10 Practicals</span>
+                  <span>View {subj.expected_practicals} Practicals</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>

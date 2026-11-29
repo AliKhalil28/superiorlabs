@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { recognizePracticalFolderName } from '../drive/practical-recognizer';
-import { calculateSubjectProgress, RawPracticalInput } from '../progress/progress-engine';
+import {
+  calculateSubjectProgress,
+  EXPECTED_PRACTICALS_PER_SUBJECT,
+  RawPracticalInput,
+} from '../progress/progress-engine';
 
 describe('Practical Name Recognizer', () => {
   it('correctly recognizes standard Lab 1, Lab 01, Lab-1', () => {
@@ -193,5 +197,34 @@ describe('Subject Progress Calculation Engine', () => {
     expect(result.missingPracticalFolders).toBe(0);
     expect(result.folderCoveragePercentage).toBe(100.0);
     expect(result.submissionCoveragePercentage).toBe(100.0);
+  });
+
+  it('defaults to 15 expected practicals and tracks labs up to Lab 15', () => {
+    expect(EXPECTED_PRACTICALS_PER_SUBJECT).toBe(15);
+
+    const rawPracticals: RawPracticalInput[] = Array.from({ length: 15 }, (_, i) => ({
+      id: `p-${i + 1}`,
+      name: `Lab ${i + 1}`,
+      driveFolderId: `folder-${i + 1}`,
+      practicalNumber: i + 1,
+      driveModifiedTime: '2026-11-30T10:00:00Z',
+      files: [{ id: `f-${i + 1}`, driveFileId: `df-${i + 1}` }],
+    }));
+
+    const fullResult = calculateSubjectProgress('subj-ds', 'Data Structure', rawPracticals);
+    expect(fullResult.expectedPracticals).toBe(15);
+    expect(fullResult.practicalFoldersDetected).toBe(15);
+    expect(fullResult.populatedPracticalFolders).toBe(15);
+    expect(fullResult.missingPracticalFolders).toBe(0);
+    expect(fullResult.folderCoveragePercentage).toBe(100.0);
+    expect(fullResult.submissionCoveragePercentage).toBe(100.0);
+
+    // Partial default (e.g. only Lab 1 present -> 14 missing slots through Lab 15)
+    const partialResult = calculateSubjectProgress('subj-ds', 'Data Structure', rawPracticals.slice(0, 1));
+    expect(partialResult.expectedPracticals).toBe(15);
+    expect(partialResult.missingPracticalFolders).toBe(14);
+    expect(partialResult.practicals.length).toBe(15);
+    expect(partialResult.practicals[14]?.practicalNumber).toBe(15);
+    expect(partialResult.practicals[14]?.status).toBe('folder_missing');
   });
 });

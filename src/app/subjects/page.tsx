@@ -6,6 +6,7 @@ import { getSession } from '@/lib/auth/session';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { getAllSubjectSummaries, getDriveConnection } from '@/lib/data/college-store';
+import { EXPECTED_PRACTICALS_PER_SUBJECT } from '@/lib/progress/progress-engine';
 import { SubjectsClientView } from './SubjectsClientView';
 
 interface SubjectsPageProps {
@@ -33,7 +34,7 @@ export default async function SubjectsPage({ searchParams }: SubjectsPageProps) 
     >
       <PageHeader
         title="College Course Subjects"
-        subtitle="Tracking 10 expected practicals per subject and individual student submission files"
+        subtitle={`Tracking ${EXPECTED_PRACTICALS_PER_SUBJECT} expected practicals per subject and individual student submission files`}
         breadcrumbs={[
           { label: 'Dashboard', href: '/dashboard' },
           { label: 'Subjects' },

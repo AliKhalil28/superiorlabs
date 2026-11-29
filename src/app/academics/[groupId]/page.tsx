@@ -98,7 +98,7 @@ export default async function AcademicGroupDetailPage({ params }: Props) {
                   <h3 className="font-bold text-slate-900 text-sm">{subj.subject_name}</h3>
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="text-[11px] text-slate-500 font-mono">
-                      Expected: 10 Practicals
+                      Expected: {subj.expected_practicals} Practicals
                     </span>
                     <span className="text-slate-300">•</span>
                     {subj.teacher_name ? (
@@ -120,14 +120,14 @@ export default async function AcademicGroupDetailPage({ params }: Props) {
                 <ProgressBar
                   percentage={subj.folder_coverage_percentage}
                   label="Practical Folder Coverage"
-                  subtext={`${subj.practical_folders_detected} of 10 folders found`}
+                  subtext={`${subj.practical_folders_detected} of ${subj.expected_practicals} folders found`}
                   size="sm"
                   variant="blue"
                 />
                 <ProgressBar
                   percentage={subj.submission_coverage_percentage}
                   label="Submission Coverage"
-                  subtext={`${subj.populated_practical_folders} of 10 practicals populated`}
+                  subtext={`${subj.populated_practical_folders} of ${subj.expected_practicals} practicals populated`}
                   size="sm"
                   variant="emerald"
                 />

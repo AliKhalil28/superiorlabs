@@ -128,7 +128,7 @@ async function runSyncToDb() {
         drive_folder_id: subj.id,
         name: subj.name.trim(),
         academic_group_id: academicGroupId,
-        expected_practicals: 10,
+        expected_practicals: 15,
       });
 
       subjToPracticalMap.set(subj.id, childrenMap.get(subj.id) || []);

@@ -1,6 +1,7 @@
 import { getAuthenticatedDriveClient } from './oauth';
 import { classifyDriveHierarchy, DriveItemRaw } from './hierarchy';
 import { recognizePracticalFolderName } from './practical-recognizer';
+import { EXPECTED_PRACTICALS_PER_SUBJECT } from '@/lib/progress/progress-engine';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SyncStatus } from '@/types/database.types';
 import type { drive_v3 } from 'googleapis';
@@ -200,7 +201,7 @@ export async function runDriveSync(
                 drive_folder_id: subj.id,
                 name: subj.name.trim(),
                 academic_group_id: academicGroupId,
-                expected_practicals: 10,
+                expected_practicals: EXPECTED_PRACTICALS_PER_SUBJECT,
               });
 
               subjToPracticalMap.set(subj.id, childrenMap.get(subj.id) || []);

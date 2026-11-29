@@ -40,7 +40,7 @@ export default async function SubjectDetailPage({ params }: Props) {
     >
       <PageHeader
         title={subject.name}
-        subtitle={`Academic Context: ${subject.academicGroupName} · Expected: 10 Practicals`}
+        subtitle={`Academic Context: ${subject.academicGroupName} · Expected: ${progress.expectedPracticals} Practicals`}
         breadcrumbs={[
           { label: 'Dashboard', href: '/dashboard' },
           { label: 'Subjects', href: '/subjects' },
@@ -117,23 +117,23 @@ export default async function SubjectDetailPage({ params }: Props) {
           <ProgressBar
             percentage={progress.folderCoveragePercentage}
             label="Practical Folder Coverage"
-            subtext={`${progress.practicalFoldersDetected} of 10 practical folders organized in Google Drive`}
+            subtext={`${progress.practicalFoldersDetected} of ${progress.expectedPracticals} practical folders organized in Google Drive`}
             variant="blue"
           />
           <ProgressBar
             percentage={progress.submissionCoveragePercentage}
             label="Student Submission Coverage"
-            subtext={`${progress.populatedPracticalFolders} of 10 practicals have student submission files`}
+            subtext={`${progress.populatedPracticalFolders} of ${progress.expectedPracticals} practicals have student submission files`}
             variant="emerald"
           />
         </div>
       </div>
 
-      {/* 10 Practicals Grid Header */}
+      {/* Expected Practicals Grid Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="text-base font-bold text-slate-900">
-            10 Practical Schedule Breakdown
+            {progress.expectedPracticals} Practical Schedule Breakdown
           </h3>
           <p className="text-xs text-slate-500">
             Click any populated or empty practical folder to view discovered student submission filenames
@@ -153,7 +153,7 @@ export default async function SubjectDetailPage({ params }: Props) {
         </div>
       </div>
 
-      {/* Grid of 10 Practicals */}
+      {/* Grid of Expected Practicals */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {progress.practicals.map((practical) => (
           <PracticalFolderCard

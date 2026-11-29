@@ -51,7 +51,7 @@ export default async function HierarchySettingsPage() {
       type: 'Practical Folder',
       depth: 4,
       status: 'Active',
-      description: 'Normalizes Lab 1 through Lab 10 and extracts practical numbers',
+      description: 'Normalizes Lab 1 through Lab 15 and extracts practical numbers',
     },
   ];
 

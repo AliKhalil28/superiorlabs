@@ -107,7 +107,7 @@ async function runMappingTest() {
           name: subjCleanName,
           parent_sem_id: sem.id,
           groupName: groupName,
-          expected_practicals: 10,
+          expected_practicals: 15,
         });
 
         const practicalItemIds = childrenMap.get(subj.id) || [];

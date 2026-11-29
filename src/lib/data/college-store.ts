@@ -9,7 +9,11 @@ import {
   TeacherSummaryView,
   TeacherSubjectInfo,
 } from '@/types/database.types';
-import { calculateSubjectProgress, RawPracticalInput } from '@/lib/progress/progress-engine';
+import {
+  calculateSubjectProgress,
+  EXPECTED_PRACTICALS_PER_SUBJECT,
+  RawPracticalInput,
+} from '@/lib/progress/progress-engine';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 // Initial connection state
@@ -72,7 +76,7 @@ const subjects = [
     name: 'Data Structure',
     academicGroupId: 'grp-se-3rd',
     academicGroupName: 'SE 3rd Semester',
-    expectedPracticals: 10,
+    expectedPracticals: EXPECTED_PRACTICALS_PER_SUBJECT,
   },
   {
     id: 'subj-oop',
@@ -80,7 +84,7 @@ const subjects = [
     name: 'Object Oriented Programming',
     academicGroupId: 'grp-se-3rd',
     academicGroupName: 'SE 3rd Semester',
-    expectedPracticals: 10,
+    expectedPracticals: EXPECTED_PRACTICALS_PER_SUBJECT,
   },
   {
     id: 'subj-db',
@@ -88,7 +92,7 @@ const subjects = [
     name: 'Database Systems',
     academicGroupId: 'grp-cs-5th',
     academicGroupName: 'CS 5th Semester',
-    expectedPracticals: 10,
+    expectedPracticals: EXPECTED_PRACTICALS_PER_SUBJECT,
   },
   {
     id: 'subj-cn',
@@ -96,7 +100,7 @@ const subjects = [
     name: 'Computer Networks',
     academicGroupId: 'grp-cs-5th',
     academicGroupName: 'CS 5th Semester',
-    expectedPracticals: 10,
+    expectedPracticals: EXPECTED_PRACTICALS_PER_SUBJECT,
   },
 ];
 
@@ -282,7 +286,7 @@ const rawPracticalsStore: Record<string, RawPracticalInput[]> = {
       files: [], // Empty
     },
   ],
-  'subj-db': Array.from({ length: 10 }, (_, i) => ({
+  'subj-db': Array.from({ length: EXPECTED_PRACTICALS_PER_SUBJECT }, (_, i) => ({
     id: `p-db-lab-${i + 1}`,
     name: `Lab ${i + 1}`,
     driveFolderId: `folder-db-lab-${i + 1}`,
@@ -617,6 +621,7 @@ export async function getTeacherSummaries(): Promise<TeacherSummaryView[]> {
       total_practical_folders_detected: number;
       total_practical_folders_capped: number;
       total_populated_practical_folders: number;
+      total_populated_practical_folders_capped: number;
       total_empty_practical_folders: number;
       total_missing_practical_folders: number;
       total_submission_files: number;
@@ -642,6 +647,7 @@ export async function getTeacherSummaries(): Promise<TeacherSummaryView[]> {
         total_practical_folders_detected: 0,
         total_practical_folders_capped: 0,
         total_populated_practical_folders: 0,
+        total_populated_practical_folders_capped: 0,
         total_empty_practical_folders: 0,
         total_missing_practical_folders: 0,
         total_submission_files: 0,
@@ -654,6 +660,10 @@ export async function getTeacherSummaries(): Promise<TeacherSummaryView[]> {
     t.total_practical_folders_detected += s.practical_folders_detected;
     t.total_practical_folders_capped += s.practical_folders_capped;
     t.total_populated_practical_folders += s.populated_practical_folders;
+    t.total_populated_practical_folders_capped += Math.min(
+      s.expected_practicals,
+      s.populated_practical_folders
+    );
     t.total_empty_practical_folders += s.empty_practical_folders;
     t.total_missing_practical_folders += s.missing_practical_folders;
     t.total_submission_files += s.total_submission_files;
@@ -670,11 +680,19 @@ export async function getTeacherSummaries(): Promise<TeacherSummaryView[]> {
   const list: TeacherSummaryView[] = Array.from(teacherMap.values()).map((t) => {
     const folderCoverage =
       t.total_expected_practicals > 0
-        ? Math.round((t.total_practical_folders_capped / t.total_expected_practicals) * 1000) / 10
+        ? Math.min(
+            100,
+            Math.round((t.total_practical_folders_capped / t.total_expected_practicals) * 1000) / 10
+          )
         : 0;
     const submissionCoverage =
       t.total_expected_practicals > 0
-        ? Math.round((t.total_populated_practical_folders / t.total_expected_practicals) * 1000) / 10
+        ? Math.min(
+            100,
+            Math.round(
+              (t.total_populated_practical_folders_capped / t.total_expected_practicals) * 1000
+            ) / 10
+          )
         : 0;
 
     const slug = encodeURIComponent(
@@ -709,7 +727,7 @@ export async function getTeacherSummaries(): Promise<TeacherSummaryView[]> {
 }
 
 /**
- * Returns subject by ID with full 10-practical breakdown
+ * Returns subject by ID with full expected practical breakdown
  */
 export async function getSubjectById(subjectId: string) {
   const supabase = createAdminClient();
@@ -750,7 +768,7 @@ export async function getSubjectById(subjectId: string) {
           subj.id,
           subj.name,
           rawPracticals,
-          subj.expected_practicals || 10
+          subj.expected_practicals || EXPECTED_PRACTICALS_PER_SUBJECT
         );
 
         const groupName = Array.isArray(subj.academic_groups)
@@ -764,7 +782,7 @@ export async function getSubjectById(subjectId: string) {
           teacherName: subj.teacher_name || null,
           academicGroupId: subj.academic_group_id,
           academicGroupName: groupName,
-          expectedPracticals: subj.expected_practicals || 10,
+          expectedPracticals: subj.expected_practicals || EXPECTED_PRACTICALS_PER_SUBJECT,
           progress,
         };
       }
@@ -970,7 +988,7 @@ export async function searchGlobalMetadata(query: string) {
             driveFolderId: s.drive_folder_id,
             academicGroupId: '',
             academicGroupName: (Array.isArray(s.academic_groups) ? s.academic_groups[0]?.name : s.academic_groups?.name) || '',
-            expectedPracticals: 10,
+            expectedPracticals: EXPECTED_PRACTICALS_PER_SUBJECT,
           })),
           practicals: (practicalsRes.data || []).map((p: any) => {
             const subj = Array.isArray(p.subjects) ? p.subjects[0] : p.subjects;

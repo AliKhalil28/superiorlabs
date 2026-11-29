@@ -34,7 +34,7 @@ const FOLDER_MIME = 'application/vnd.google-apps.folder';
  * Classifies a hierarchy of Google Drive items into:
  * - academic_group (Programs, classes, semesters)
  * - subject (Courses)
- * - practical_folder (Lab 1..10)
+ * - practical_folder (Lab 1..15)
  * - submission_file (Student files)
  */
 export function classifyDriveHierarchy(

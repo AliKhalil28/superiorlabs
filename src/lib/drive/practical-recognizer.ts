@@ -11,7 +11,7 @@ export interface PracticalRecognitionResult {
 /**
  * Recognizes and normalizes practical folder names.
  * Handles variations such as:
- * - "Lab 1", "Lab 01", "Lab-1", "Lab_1", "Lab01", "Lab 10"
+ * - "Lab 1", "Lab 01", "Lab-1", "Lab_1", "Lab01", "Lab 15"
  * - "Practical 1", "Practical 01", "Practical-1"
  * - "Experiment 1", "Experiment 01", "Exp 1", "Exp-01"
  * - "Task 1", "Assignment 1" (flagged for review)

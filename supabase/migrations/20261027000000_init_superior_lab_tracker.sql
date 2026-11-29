@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS public.subjects (
     drive_folder_id TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     academic_group_id UUID REFERENCES public.academic_groups(id) ON DELETE CASCADE,
-    expected_practicals INTEGER NOT NULL DEFAULT 10 CHECK (expected_practicals > 0),
+    expected_practicals INTEGER NOT NULL DEFAULT 15 CHECK (expected_practicals > 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -209,7 +209,7 @@ FROM public.practical_folders pf
 LEFT JOIN public.submission_files sf ON sf.practical_folder_id = pf.id
 GROUP BY pf.id, pf.drive_folder_id, pf.subject_id, pf.name, pf.practical_number, pf.classification_status, pf.drive_modified_time;
 
--- Subject summary view with 10 expected practicals tracking
+-- Subject summary view with expected practicals tracking (default 15)
 CREATE OR REPLACE VIEW public.subject_summary_view AS
 SELECT 
     s.id AS subject_id,

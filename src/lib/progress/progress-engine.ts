@@ -38,19 +38,21 @@ export interface RawPracticalInput {
   }>;
 }
 
+export const EXPECTED_PRACTICALS_PER_SUBJECT = 15;
+
 /**
  * Calculates subject practical folder coverage and submission coverage.
- * Ensures the 10 expected practicals invariant:
- * - Expected practicals: 10
+ * Ensures the expected practicals invariant (default 15):
+ * - Expected practicals: 15
  * - Populated practicals: practicals with >= 1 eligible submission files
  * - Empty practicals: practicals found in Drive but with 0 files
- * - Missing practicals: 10 - detected practicals (represented in UI as missing, not fake Drive rows)
+ * - Missing practicals: expected - detected practicals (represented in UI as missing, not fake Drive rows)
  */
 export function calculateSubjectProgress(
   subjectId: string,
   subjectName: string,
   rawPracticals: RawPracticalInput[],
-  expectedPracticalsCount: number = 10
+  expectedPracticalsCount: number = EXPECTED_PRACTICALS_PER_SUBJECT
 ): SubjectProgressCalculation {
   const expectedPracticals = Math.max(1, expectedPracticalsCount);
 
@@ -124,12 +126,12 @@ export function calculateSubjectProgress(
     Math.round((Math.min(expectedPracticals, populatedCount) / expectedPracticals) * 1000) / 10
   );
 
-  // Generate missing practical representation for UI (Lab 1 through 10)
-  // If practical numbers 1..10 are partially present, fill in missing slots as virtual items
-  const full10List: PracticalFolderProgressItem[] = [...practicalItems];
+  // Generate missing practical representation for UI (Lab 1 through expectedPracticals)
+  // If practical numbers 1..expectedPracticals are partially present, fill in missing slots as virtual items
+  const fullList: PracticalFolderProgressItem[] = [...practicalItems];
   for (let num = 1; num <= expectedPracticals; num++) {
     if (!coveredNumbers.has(num)) {
-      full10List.push({
+      fullList.push({
         id: `missing-slot-${num}`,
         name: `Lab ${num}`,
         practicalNumber: num,
@@ -142,8 +144,8 @@ export function calculateSubjectProgress(
     }
   }
 
-  // Sort full 10 list by practical number for consistent grid rendering
-  full10List.sort((a, b) => {
+  // Sort practicals by practical number for consistent grid rendering
+  fullList.sort((a, b) => {
     const numA = a.practicalNumber ?? 999;
     const numB = b.practicalNumber ?? 999;
     return numA - numB;
@@ -161,6 +163,6 @@ export function calculateSubjectProgress(
     totalSubmissionFiles: totalFilesDiscovered,
     folderCoveragePercentage: folderCoverage,
     submissionCoveragePercentage: submissionCoverage,
-    practicals: full10List,
+    practicals: fullList,
   };
 }

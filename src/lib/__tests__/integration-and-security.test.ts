@@ -3,6 +3,7 @@ import { encryptToken, decryptToken } from '@/lib/security/encryption';
 import { searchGlobalMetadata, getDashboardMetrics, getPracticalById } from '@/lib/data/college-store';
 import { runDriveSync } from '@/lib/drive/sync-service';
 import { resolveRequestOrigin, resolveGoogleRedirectUri } from '@/lib/drive/oauth';
+import { EXPECTED_PRACTICALS_PER_SUBJECT } from '@/lib/progress/progress-engine';
 
 describe('Security & Encryption', () => {
   it('correctly encrypts and decrypts OAuth refresh tokens using AES-256-GCM', () => {
@@ -34,7 +35,7 @@ describe('College Data Store & Metrics', () => {
 
     expect(metrics.total_academic_groups).toBeGreaterThan(0);
     expect(metrics.total_subjects).toBeGreaterThan(0);
-    expect(metrics.total_expected_practicals).toBe(metrics.total_subjects * 10);
+    expect(metrics.total_expected_practicals).toBe(metrics.total_subjects * EXPECTED_PRACTICALS_PER_SUBJECT);
     expect(metrics.total_practical_folders_detected).toBeGreaterThanOrEqual(0);
     expect(metrics.total_practical_folders_with_submissions).toBeGreaterThanOrEqual(0);
     expect(metrics.total_empty_practical_folders).toBeGreaterThanOrEqual(0);
