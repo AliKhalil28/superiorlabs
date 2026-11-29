@@ -1,5 +1,5 @@
 import { getAuthenticatedDriveClient } from './oauth';
-import { classifyDriveHierarchy, DriveItemRaw } from './hierarchy';
+import { DriveItemRaw } from './hierarchy';
 import { recognizePracticalFolderName } from './practical-recognizer';
 import { EXPECTED_PRACTICALS_PER_SUBJECT } from '@/lib/progress/progress-engine';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -7,6 +7,53 @@ import { SyncStatus } from '@/types/database.types';
 import type { drive_v3 } from 'googleapis';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+/**
+ * Removes rows from Supabase whose Drive IDs no longer exist under the live Google Drive root.
+ */
+async function pruneStaleDriveRecords(
+  supabase: NonNullable<ReturnType<typeof createAdminClient>>,
+  table: 'academic_groups' | 'subjects' | 'practical_folders' | 'submission_files',
+  driveColumn: 'drive_folder_id' | 'drive_file_id',
+  liveDriveIds: Set<string>,
+  warnings: string[]
+): Promise<void> {
+  const staleDbIds: string[] = [];
+  const PAGE_SIZE = 1000;
+
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(table)
+      .select(`id, ${driveColumn}`)
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) {
+      warnings.push(`Failed reading ${table} during Drive reconciliation: ${error.message}`);
+      return;
+    }
+
+    if (!data || data.length === 0) break;
+
+    for (const row of data) {
+      const record = row as unknown as { id: string } & Record<string, string | null>;
+      const driveId = record[driveColumn];
+      if (!driveId || !liveDriveIds.has(driveId)) {
+        staleDbIds.push(record.id);
+      }
+    }
+
+    if (data.length < PAGE_SIZE) break;
+  }
+
+  const DELETE_CHUNK = 100;
+  for (let i = 0; i < staleDbIds.length; i += DELETE_CHUNK) {
+    const chunk = staleDbIds.slice(i, i + DELETE_CHUNK);
+    const { error: delErr } = await supabase.from(table).delete().in('id', chunk);
+    if (delErr) {
+      warnings.push(`Failed pruning stale rows from ${table}: ${delErr.message}`);
+    }
+  }
+}
 
 export interface SyncResult {
   success: boolean;
@@ -99,16 +146,17 @@ export async function runDriveSync(
           currentToken = listResult.data.nextPageToken;
         }
 
-        // Build item lookup and parent-children index
+        // Build item lookup and parent-children index using explicit Drive parents
         const itemMap = new Map<string, DriveItemRaw>();
         const childrenMap = new Map<string, string[]>();
 
         for (const item of allItems) {
           itemMap.set(item.id, item);
-          const parentId = item.parents?.[0] || rootFolderId;
-          const existing = childrenMap.get(parentId) || [];
-          existing.push(item.id);
-          childrenMap.set(parentId, existing);
+          for (const parentId of item.parents || []) {
+            const existing = childrenMap.get(parentId) || [];
+            existing.push(item.id);
+            childrenMap.set(parentId, existing);
+          }
         }
 
         // 1. Process Academic Programs & Semesters (e.g. BSSE -> SE 3rd, SE 5th)
@@ -227,7 +275,7 @@ export async function runDriveSync(
               drive_folder_id: string;
               name: string;
               subject_id: string;
-              practical_number: number;
+              practical_number: number | null;
               classification_status: 'identified' | 'unmatched';
               drive_modified_time: string;
             }> = [];
@@ -246,7 +294,7 @@ export async function runDriveSync(
                   drive_folder_id: p.id,
                   name: p.name.trim(),
                   subject_id: subjectId,
-                  practical_number: labRec.practicalNumber || 1,
+                  practical_number: labRec.practicalNumber,
                   classification_status: labRec.isPractical ? 'identified' : 'unmatched',
                   drive_modified_time: p.modifiedTime || new Date().toISOString(),
                 });
@@ -255,6 +303,11 @@ export async function runDriveSync(
               }
             }
 
+            const livePracticalDriveIds = new Set(practicalsToInsert.map((p) => p.drive_folder_id));
+            const liveFileDriveIds = new Set<string>();
+            let practicalUpsertError = false;
+            let fileUpsertError = false;
+
             if (practicalsToInsert.length > 0) {
               const { data: insertedPracticals, error: pErr } = await supabase
                 .from('practical_folders')
@@ -262,6 +315,7 @@ export async function runDriveSync(
                 .select('id, drive_folder_id');
 
               if (pErr) {
+                practicalUpsertError = true;
                 warnings.push(`Practicals persistence error: ${pErr.message}`);
               }
 
@@ -291,6 +345,7 @@ export async function runDriveSync(
                   const f = itemMap.get(fId);
                   if (!f || f.mimeType === FOLDER_MIME) continue;
 
+                  liveFileDriveIds.add(f.id);
                   const extMatch = f.name.match(/\.([0-9a-z]+)$/i);
                   filesToInsert.push({
                     drive_file_id: f.id,
@@ -313,10 +368,22 @@ export async function runDriveSync(
                   .from('submission_files')
                   .upsert(chunk, { onConflict: 'drive_file_id' });
                 if (fErr) {
+                  fileUpsertError = true;
                   warnings.push(`Files chunk persistence error: ${fErr.message}`);
                 }
               }
               totalDiscoveredFiles = filesToInsert.length;
+            }
+
+            // 5. Reconcile deleted/removed Drive items from Supabase (safe only when upserts succeeded)
+            if (!groupErr && !subjErr && !practicalUpsertError && !fileUpsertError) {
+              const liveGroupDriveIds = new Set(groupsToInsert.map((g) => g.drive_folder_id));
+              const liveSubjectDriveIds = new Set(subjectsToInsert.map((s) => s.drive_folder_id));
+
+              await pruneStaleDriveRecords(supabase, 'submission_files', 'drive_file_id', liveFileDriveIds, warnings);
+              await pruneStaleDriveRecords(supabase, 'practical_folders', 'drive_folder_id', livePracticalDriveIds, warnings);
+              await pruneStaleDriveRecords(supabase, 'subjects', 'drive_folder_id', liveSubjectDriveIds, warnings);
+              await pruneStaleDriveRecords(supabase, 'academic_groups', 'drive_folder_id', liveGroupDriveIds, warnings);
             }
           }
         }
